@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "kmhhud",
+  "version": "${version}",
+  "name": "KmhHUD by DevineRU",
+  "description": "А вы когда нибудь задумывались с какой скоростью вы летите или едете?",
+  "authors": [
+    "DevineRU"
+  ],
+  "contributors": [
+    {
+      "name": "DevineRU",
+      "contact": {}
+    }
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "icon": "assets/kmhhud/icon.png",
+
+  "entrypoints": {
+    "client": [
+      "org.devineru.kmhhud.KmhHudClient"
+    ],
+    "modmenu": [
+      "org.devineru.kmhhud.compat.ModMenuIntegration"
+    ]
+  },
+
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
