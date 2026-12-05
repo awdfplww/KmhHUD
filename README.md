@@ -1,5 +1,6 @@
+
+<img src="src/main/resources/assets/kmhhud/icon.png" width="256">
 KmhHUD by DevineRU
-<img src="src/main/resources/assets/kmhhud/icon.png" width="500">
 
 А вы когда-нибудь задумывались, с какой скоростью вы летите, едете или бежите?
 
