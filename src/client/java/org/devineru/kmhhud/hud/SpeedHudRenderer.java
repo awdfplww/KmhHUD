@@ -13,23 +13,27 @@ import org.devineru.kmhhud.config.HudPosition;
 import org.devineru.kmhhud.config.KmhHudConfig;
 
 public class SpeedHudRenderer {
-    private boolean hudHiddenByToggle = false;
 
-    public void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, KmhHudConfig config) {
-        if (!config.enabled) {
-            return;
-        }
+    private double lastCachedSpeed = -1.0;
+    private String cachedValueText = "0.0";
+    private int cachedValueWidth = 0;
 
+    private static final String UNIT_TEXT = " km/h";
+    private int cachedUnitWidth = -1;
+
+
+
+    public void render(GuiGraphicsExtractor graphics, @SuppressWarnings("unused") DeltaTracker deltaTracker, KmhHudConfig config) {
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null) {
+        if (client.gui.hud.isHidden()) {
             return;
         }
 
-        while (client.options.keyToggleGui.consumeClick()) {
-            hudHiddenByToggle = !hudHiddenByToggle;
+        if (client.player == null || client.level == null) {
+            return;
         }
 
-        if (hudHiddenByToggle) {
+        if (config == null || !config.enabled) {
             return;
         }
 
@@ -40,45 +44,41 @@ public class SpeedHudRenderer {
 
         Vec3 vel = speedSource.getDeltaMovement();
         boolean isFlying = client.player.isFallFlying();
-        double blocksPerTick = isFlying
-                ? vel.length()
-                : Math.hypot(vel.x, vel.z);
-        double speedKmh = blocksPerTick * 20.0 * 3.6;
+
+        double blocksPerTick = isFlying ? vel.length() : Math.hypot(vel.x, vel.z);
+        double speedKmh = blocksPerTick * 72.0;
+
+        Font font = client.font;
+
+        if (cachedUnitWidth == -1) {
+            cachedUnitWidth = font.width(UNIT_TEXT);
+        }
+
+        double roundedSpeed = Math.round(speedKmh * 10.0) / 10.0;
+
+        if (roundedSpeed != lastCachedSpeed) {
+            lastCachedSpeed = roundedSpeed;
+            cachedValueText = String.valueOf(roundedSpeed);
+            cachedValueWidth = font.width(cachedValueText);
+        }
 
         int scaledWidth = graphics.guiWidth();
         int scaledHeight = graphics.guiHeight();
-        Font font = client.font;
 
         int width = 104;
         int height = 24;
-        int x;
-        int y;
+        int x, y;
 
         HudPosition pos = config.position;
         boolean isLeft = pos == HudPosition.TOP_LEFT || pos == HudPosition.BOTTOM_LEFT;
         boolean isRight = pos == HudPosition.TOP_RIGHT || pos == HudPosition.BOTTOM_RIGHT;
 
         switch (pos) {
-            case TOP_LEFT -> {
-                x = 10;
-                y = 10;
-            }
-            case TOP_RIGHT -> {
-                x = scaledWidth - width - 10;
-                y = 10;
-            }
-            case BOTTOM_LEFT -> {
-                x = 10;
-                y = scaledHeight - height - 10;
-            }
-            case BOTTOM_RIGHT -> {
-                x = scaledWidth - width - 10;
-                y = scaledHeight - height - 10;
-            }
-            default -> {
-                x = (scaledWidth - width) / 2;
-                y = scaledHeight - height - 56;
-            }
+            case TOP_LEFT -> { x = 10; y = 10; }
+            case TOP_RIGHT -> { x = scaledWidth - width - 10; y = 10; }
+            case BOTTOM_LEFT -> { x = 10; y = scaledHeight - height - 10; }
+            case BOTTOM_RIGHT -> { x = scaledWidth - width - 10; y = scaledHeight - height - 10; }
+            default -> { x = (scaledWidth - width) / 2; y = scaledHeight - height - 56; }
         }
 
         graphics.fill(x, y, x + width, y + height, 0xB00B0F17);
@@ -86,20 +86,16 @@ public class SpeedHudRenderer {
 
         double maxScaleSpeed = isFlying ? 140.0 : 100.0;
         float ratio = (float) Mth.clamp(speedKmh / maxScaleSpeed, 0.0, 1.0);
-        int accentColor = config.dynamicBarColor
-                ? interpolateSpeedColor(ratio)
-                : config.solidBarColor;
+        int accentColor = config.dynamicBarColor ? interpolateSpeedColor(ratio) : config.solidBarColor;
 
-        String valueText = String.format("%.1f", speedKmh);
-        String unitText = " km/h";
+        int fullWidth = cachedValueWidth + cachedUnitWidth;
 
         if (isLeft) {
             graphics.fill(x, y, x + 3, y + height, accentColor);
-
             int textX = x + 8;
             int textY = y + 4;
-            graphics.text(font, valueText, textX, textY, 0xFFFFFFFF, true);
-            graphics.text(font, unitText, textX + font.width(valueText), textY, 0xFF9AA4B2, true);
+            graphics.text(font, cachedValueText, textX, textY, 0xFFFFFFFF, true);
+            graphics.text(font, UNIT_TEXT, textX + cachedValueWidth, textY, 0xFF9AA4B2, true);
 
             int barX = x + 8;
             int barY = y + height - 5;
@@ -107,14 +103,13 @@ public class SpeedHudRenderer {
             int barFillW = Math.round(barMaxW * ratio);
             graphics.fill(barX, barY, barX + barMaxW, barY + 2, 0x28FFFFFF);
             graphics.fill(barX, barY, barX + barFillW, barY + 2, accentColor);
+
         } else if (isRight) {
             graphics.fill(x + width - 3, y, x + width, y + height, accentColor);
-
-            int fullWidth = font.width(valueText + unitText);
             int textX = x + width - 8 - fullWidth;
             int textY = y + 4;
-            graphics.text(font, valueText, textX, textY, 0xFFFFFFFF, true);
-            graphics.text(font, unitText, textX + font.width(valueText), textY, 0xFF9AA4B2, true);
+            graphics.text(font, cachedValueText, textX, textY, 0xFFFFFFFF, true);
+            graphics.text(font, UNIT_TEXT, textX + cachedValueWidth, textY, 0xFF9AA4B2, true);
 
             int barRight = x + width - 8;
             int barLeft = x + 6;
@@ -123,12 +118,12 @@ public class SpeedHudRenderer {
             int barFillW = Math.round(barMaxW * ratio);
             graphics.fill(barLeft, barY, barRight, barY + 2, 0x28FFFFFF);
             graphics.fill(barRight - barFillW, barY, barRight, barY + 2, accentColor);
+
         } else {
-            int fullWidth = font.width(valueText + unitText);
             int textX = x + (width - fullWidth) / 2;
             int textY = y + 4;
-            graphics.text(font, valueText, textX, textY, 0xFFFFFFFF, true);
-            graphics.text(font, unitText, textX + font.width(valueText), textY, 0xFF9AA4B2, true);
+            graphics.text(font, cachedValueText, textX, textY, 0xFFFFFFFF, true);
+            graphics.text(font, UNIT_TEXT, textX + cachedValueWidth, textY, 0xFF9AA4B2, true);
 
             int barX = x + 6;
             int barY = y + height - 6;
@@ -148,30 +143,22 @@ public class SpeedHudRenderer {
             }
             return null;
         }
-
         if (client.player != null && client.player.isFallFlying()) {
             return client.player;
         }
-
         return null;
     }
 
     private static boolean isAllowedTransport(Entity vehicle) {
-        if (vehicle == null) {
-            return false;
-        }
+        if (vehicle == null) return false;
 
         String simpleName = vehicle.getClass().getSimpleName();
-
-        // Явно отсекаем стойки с бронёй (/sit) и прочие не-транспортные сущности
         if (simpleName.contains("ArmorStand") || simpleName.contains("Display") || simpleName.contains("Marker")) {
             return false;
         }
-
         if (vehicle instanceof Strider || vehicle instanceof Ghast) {
             return true;
         }
-
         return simpleName.contains("Pig")
                 || simpleName.contains("Horse")
                 || simpleName.contains("Donkey")
@@ -187,7 +174,6 @@ public class SpeedHudRenderer {
     private static int interpolateSpeedColor(float ratio) {
         float clamped = Mth.clamp(ratio, 0.0f, 1.0f);
 
-        // Насыщенный зелёный (не салатовый) -> насыщенный янтарный -> глубокий красный
         final int greenR = 16,  greenG = 178, greenB = 52;
         final int amberR = 245, amberG = 158, amberB = 11;
         final int redR   = 224, redG   = 28,  redB   = 36;
